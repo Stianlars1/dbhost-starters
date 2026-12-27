@@ -1,5 +1,9 @@
 # Can this Supabase app move to plain Postgres?
 
+![Glass blocks crossing an emerald bridge](https://dbhost.app/media/guides/supabase.webp)
+
+[Read the illustrated guide on DBHost](https://dbhost.app/guides/supabase-to-postgres?utm_source=github&utm_medium=referral&utm_campaign=guides)
+
 An inactive project and an unwanted platform dependency are two different problems. Start by restoring the project in Supabase if you need a live source for an export. If your app relies on managed sign-in or object storage, keeping the project there can be the simpler answer.
 
 ## Check the application first

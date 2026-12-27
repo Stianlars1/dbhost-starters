@@ -1,5 +1,9 @@
 # Which database is behind your Vercel preview?
 
+![A blue marble taking one of two tracks](https://dbhost.app/media/guides/vercel.webp)
+
+[Read the illustrated guide on DBHost](https://dbhost.app/guides/vercel-preview-postgres?utm_source=github&utm_medium=referral&utm_campaign=guides)
+
 A successful `SELECT 1` proves that a server answered. The wrong database can answer just as quickly. Verify the expected target before migrations, fixtures or write tests.
 
 ## Scope the secret

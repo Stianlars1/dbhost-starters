@@ -1,5 +1,9 @@
 # When is a second Postgres database worth it?
 
+![Two separate database stacks in violet glass](https://dbhost.app/media/guides/staging.webp)
+
+[Read the illustrated guide on DBHost](https://dbhost.app/guides/postgres-staging-database?utm_source=github&utm_medium=referral&utm_campaign=guides)
+
 A local database is usually enough while you build alone. The decision changes when a reviewer opens a hosted preview. Which database receives the first form submission?
 
 Consider an invoicing app. A reviewer wants to try the new “mark as paid” flow. A staging URL that points to production will still change real invoices. Giving the reviewer a separate web login does not change the server's connection string.
