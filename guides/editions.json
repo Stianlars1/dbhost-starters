@@ -2,44 +2,45 @@
   {
     "slug": "postgres-sslmode-verify-full",
     "title": "Why does sslmode=verify-full fail in production?",
-    "summary": "A production-only TLS failure usually points to the hostname, client library or CA store. Isolate the mismatch without disabling verification.",
+    "summary": "Your app connects locally but fails in a container. Use the first TLS error to decide whether to check the hostname, the CA bundle or the client version.",
     "topic": "TLS troubleshooting",
     "art": "tls",
     "published": "2026-12-27T12:12:00Z",
     "sections": [
       {
-        "heading": "Keep both checks intact",
+        "heading": "Start with the first TLS error",
         "paragraphs": [
-          "The verify-full mode performs two separate checks before credentials or queries should be trusted. It verifies that the server certificate chains to a trusted certificate authority, then verifies that the requested hostname appears in that certificate. Encryption alone is not enough: changing to require, verify-ca or a driver option that accepts unauthorized certificates removes some or all server identity checks.",
-          "DBHost uses a certificate from a public CA. Connect to the exact hostname shown in the dashboard. Application traffic uses db.dbhost.app on port 6432; short-lived direct migrations use migrate.dbhost.app on port 5432. An IP address, private alias or convenient custom hostname can reach the right service and still fail correctly because the certificate does not identify that name."
+          "A new container starts, retries the database connection three times and exits with “PostgreSQL unavailable”. The useful clue is often a few lines earlier. Look for the first certificate error from the driver. Remove credentials and connection strings before sharing logs.",
+          "With sslmode=verify-full, libpq checks both the certificate chain and the server name. An unknown issuer points to a problem building a chain to a trusted certificate authority (CA). A hostname mismatch means the name you supplied doesn’t match the certificate. Keep both checks enabled while you investigate."
         ]
       },
       {
-        "heading": "Classify the error before changing anything",
+        "heading": "Check the hostname",
         "paragraphs": [
-          "A message about an unknown issuer, an untrusted chain or a missing root certificate points to the trust source. A message saying the certificate does not match the host points to the connection target. A complaint that sslrootcert=system is unsupported usually means the process is using an older libpq client.",
-          "These failures can look identical at deployment time: the app starts, retries and reports that PostgreSQL is unavailable. Preserve the first TLS error from the driver, but redact usernames, passwords and the complete connection string. The first certificate-specific message is more useful than the later retry noise."
+          "Suppose your laptop connects to db.dbhost.app, but the deployed app uses a DNS alias called postgres.internal. Both names can resolve to the same IP address. The client still checks the name it was given, so a certificate valid for db.dbhost.app won’t cover that private alias.",
+          "Compare the effective host and port in the running app with the dashboard. DBHost application traffic uses db.dbhost.app on port 6432. The separate migrate.dbhost.app endpoint on port 5432 is for short-lived migration access. Check for a host override in the deployment settings before changing DNS."
         ]
       },
       {
-        "heading": "Reproduce the production client",
+        "heading": "Inspect the client in the container",
         "paragraphs": [
-          "Suppose the app connects on a laptop but fails in a slim production container. Test from the same container image with the same hostname, port and TLS parameters, using a disposable shell or one-off job. Do not test from your laptop again; that only proves its client and trust store work.",
-          "For psql or another libpq-based client, keep sslmode=verify-full. With libpq 16 or newer, set sslrootcert=system so it loads the platform trust roots. With an older libpq, point sslrootcert at the operating system CA bundle or upgrade the client. For node-postgres, keep the verified connection string and do not add rejectUnauthorized: false."
+          "Run the connection check in a one-off job using the same image, driver and settings as your app. A successful psql session on your laptop tells you what your laptop trusts. A slim container may have a different CA bundle or none at all.",
+          "For a libpq client, check the version of the library loaded by the process. The PostgreSQL server version won’t tell you which connection options the client supports. If the client treats system as a certificate filename, check whether it predates libpq 16."
         ]
       },
       {
-        "heading": "Fix the mismatch, not verification",
+        "heading": "Restore the trusted CA bundle",
         "paragraphs": [
-          "If hostname verification fails, copy the hostname from the DBHost connection details and remove any IP address or alias from the deployed setting. Check separately for an environment variable that overrides only the host. DNS may resolve an alias to the correct server, but verify-full compares the requested name with the certificate, not with the destination after resolution.",
-          "If trust verification fails, inspect the runtime rather than downloading a DBHost-specific certificate. Confirm which driver and libpq version the deployed process actually loads, whether its CA package is present, and whether SSL_CERT_FILE or SSL_CERT_DIR redirects OpenSSL to an empty or stale location. Update the runtime trust store through the image or platform's normal package mechanism."
+          "DBHost uses a public CA. With libpq 16 or later, set sslrootcert=system to use the platform’s trusted roots. For older libpq versions, point sslrootcert at the CA bundle inside the container. On Debian and Ubuntu, look for /etc/ssl/certs/ca-certificates.crt and check that the app user can read it.",
+          "If the bundle is missing, install the distribution’s ca-certificates package when building the image. With OpenSSL’s default trust paths, check whether SSL_CERT_FILE or SSL_CERT_DIR points to a stale location.",
+          "Using node-postgres instead? Test with the same Node.js runtime and pg configuration as the app. Node can use its own trusted roots. Leave certificate verification enabled."
         ]
       },
       {
-        "heading": "Prove the guard still fails",
+        "heading": "Repeat the failing connection",
         "paragraphs": [
-          "Repeat the connection from the production image with the exact DBHost hostname and trusted CA source. A successful login confirms both certificate chain and hostname verification for that client. For a negative check with libpq, resolve the correct hostname once, use that address only as hostaddr, and set host to a synthetic name for certificate verification. Keep verify-full enabled. The TLS handshake must reject the name before authentication or any query.",
-          "Remove hostaddr after the test, restore the dashboard hostname and deploy the same tested image. Keep the negative check in the release runbook. It demonstrates that the fix repaired trust or naming without silently weakening the control that detected the problem."
+          "Start a fresh process from the rebuilt image and open a new connection with the dashboard hostname and verify-full still in effect. Check that the original certificate error is gone and the app can sign in. A connection borrowed from an existing pool can skip the new TLS handshake entirely.",
+          "If the error has changed to password authentication failed, move on to the database credentials. Changing the CA bundle again won’t fix a rejected password."
         ]
       }
     ],
