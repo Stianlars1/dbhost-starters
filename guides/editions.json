@@ -1,1 +1,51 @@
-[]
+[
+  {
+    "slug": "postgres-sslmode-verify-full",
+    "title": "Why does sslmode=verify-full fail in production?",
+    "summary": "A production-only TLS failure usually points to the hostname, client library or CA store. Isolate the mismatch without disabling verification.",
+    "topic": "TLS troubleshooting",
+    "art": "tls",
+    "published": "2026-12-27T12:12:00Z",
+    "sections": [
+      {
+        "heading": "Keep both checks intact",
+        "paragraphs": [
+          "The verify-full mode performs two separate checks before credentials or queries should be trusted. It verifies that the server certificate chains to a trusted certificate authority, then verifies that the requested hostname appears in that certificate. Encryption alone is not enough: changing to require, verify-ca or a driver option that accepts unauthorized certificates removes some or all server identity checks.",
+          "DBHost uses a certificate from a public CA. Connect to the exact hostname shown in the dashboard. Application traffic uses db.dbhost.app on port 6432; short-lived direct migrations use migrate.dbhost.app on port 5432. An IP address, private alias or convenient custom hostname can reach the right service and still fail correctly because the certificate does not identify that name."
+        ]
+      },
+      {
+        "heading": "Classify the error before changing anything",
+        "paragraphs": [
+          "A message about an unknown issuer, an untrusted chain or a missing root certificate points to the trust source. A message saying the certificate does not match the host points to the connection target. A complaint that sslrootcert=system is unsupported usually means the process is using an older libpq client.",
+          "These failures can look identical at deployment time: the app starts, retries and reports that PostgreSQL is unavailable. Preserve the first TLS error from the driver, but redact usernames, passwords and the complete connection string. The first certificate-specific message is more useful than the later retry noise."
+        ]
+      },
+      {
+        "heading": "Reproduce the production client",
+        "paragraphs": [
+          "Suppose the app connects on a laptop but fails in a slim production container. Test from the same container image with the same hostname, port and TLS parameters, using a disposable shell or one-off job. Do not test from your laptop again; that only proves its client and trust store work.",
+          "For psql or another libpq-based client, keep sslmode=verify-full. With libpq 16 or newer, set sslrootcert=system so it loads the platform trust roots. With an older libpq, point sslrootcert at the operating system CA bundle or upgrade the client. For node-postgres, keep the verified connection string and do not add rejectUnauthorized: false."
+        ]
+      },
+      {
+        "heading": "Fix the mismatch, not verification",
+        "paragraphs": [
+          "If hostname verification fails, copy the hostname from the DBHost connection details and remove any IP address or alias from the deployed setting. Check separately for an environment variable that overrides only the host. DNS may resolve an alias to the correct server, but verify-full compares the requested name with the certificate, not with the destination after resolution.",
+          "If trust verification fails, inspect the runtime rather than downloading a DBHost-specific certificate. Confirm which driver and libpq version the deployed process actually loads, whether its CA package is present, and whether SSL_CERT_FILE or SSL_CERT_DIR redirects OpenSSL to an empty or stale location. Update the runtime trust store through the image or platform's normal package mechanism."
+        ]
+      },
+      {
+        "heading": "Prove the guard still fails",
+        "paragraphs": [
+          "Repeat the connection from the production image with the exact DBHost hostname and trusted CA source. A successful login confirms both certificate chain and hostname verification for that client. For a negative check with libpq, resolve the correct hostname once, use that address only as hostaddr, and set host to a synthetic name for certificate verification. Keep verify-full enabled. The TLS handshake must reject the name before authentication or any query.",
+          "Remove hostaddr after the test, restore the dashboard hostname and deploy the same tested image. Keep the negative check in the release runbook. It demonstrates that the fix repaired trust or naming without silently weakening the control that detected the problem."
+        ]
+      }
+    ],
+    "resource": {
+      "title": "Connect to DBHost with verify-full TLS",
+      "path": "/guides/tls-connections"
+    }
+  }
+]
