@@ -1,0 +1,7 @@
+:root { color-scheme: light dark; }
+body { margin: 0; background: Canvas; color: CanvasText; font: 16px/1.5 system-ui; }
+main { margin: 15vh auto; max-width: 33rem; padding: 24px; }
+p { color: color-mix(in srgb, CanvasText 80%, Canvas); }
+h1 { font-size: clamp(2rem, 7vw, 3rem); letter-spacing: -.045em; margin-block: .5em; }
+pre { background: color-mix(in srgb, CanvasText 6%, Canvas); border: 1px solid color-mix(in srgb, CanvasText 20%, Canvas); padding: 1rem; border-radius: 14px; }
+a { color: LinkText; text-underline-offset: 4px; }

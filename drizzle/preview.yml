@@ -1,0 +1,16 @@
+# Optional. Copy to .github/workflows/preview.yml to enable manual runs.
+# Never pass secrets to untrusted pull-request code.
+name: DBHost preview
+on: workflow_dispatch
+permissions: {}
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request a one-hour preview for synthetic data
+        env:
+          DBHOST_PREVIEW_CI_KEY: ${{ secrets.DBHOST_PREVIEW_CI_KEY }}
+        run: |
+          npx -y @dbhost-app/cli@0.3.14 previews up "run/$GITHUB_RUN_ID" --ttl-hours 1 --scheduled-backup none --json > "$RUNNER_TEMP/preview.json"
+          jq -er '.status' "$RUNNER_TEMP/preview.json"
+          jq -e '.status == "completed"' "$RUNNER_TEMP/preview.json" > /dev/null

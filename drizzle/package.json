@@ -1,0 +1,21 @@
+{
+  "name": "dbhost-next-drizzle",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "demo": "node demo.mjs",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "pg": "8.20.0",
+    "drizzle-orm": "0.45.2"
+  }
+}
