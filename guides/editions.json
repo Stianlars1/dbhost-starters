@@ -1,8 +1,8 @@
 [
   {
     "slug": "postgres-sslmode-verify-full",
-    "title": "Why does sslmode=verify-full fail in production?",
-    "summary": "Your app connects locally but fails in a container. Use the first TLS error to decide whether to check the hostname, the CA bundle or the client version.",
+    "title": "Why does Postgres TLS fail in production?",
+    "summary": "If sslmode=verify-full works locally but fails in a container, use the first TLS error to decide whether to check the hostname, CA bundle or client version.",
     "topic": "TLS troubleshooting",
     "art": "tls",
     "published": "2026-12-27T12:12:00Z",
