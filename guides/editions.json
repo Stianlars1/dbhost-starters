@@ -51,45 +51,46 @@
   },
   {
     "slug": "postgres-index-sequential-scan",
-    "title": "Why PostgreSQL Uses a Sequential Scan Despite an Index",
-    "summary": "An index can exist and still lose on cost. Read EXPLAIN estimates, compare rare and common predicates, and spot stale or misleading planner statistics.",
-    "topic": "Index scan planning",
+    "title": "Why does Postgres skip my index?",
+    "summary": "An index on order status can help with 100 pending orders and slow you down for 70,000 completed ones. Compare the two plans with EXPLAIN.",
+    "topic": "Query planning",
     "art": "index",
     "published": "2026-12-27T16:08:00Z",
     "sections": [
       {
-        "heading": "An index is an option, not an instruction",
+        "heading": "What the planner compares",
         "paragraphs": [
           "PostgreSQL compares possible plans and chooses the one with the lowest estimated cost. An index can locate matching entries quickly, but fetching many table rows through it may require scattered heap-page visits. A sequential scan reads the table in order and can be cheaper when the table is small or the predicate matches a large share of its rows.",
-          "That makes “the index exists” the wrong test. Ask whether the indexed condition is selective for the value in this query, whether the condition can be used as an Index Cond, and whether the planner’s row estimate resembles the data."
+          "Start with the value your query searches for. How much of the table does it match? Can the index narrow the search? How many rows does PostgreSQL expect to find?"
         ]
       },
       {
-        "heading": "Compare a rare value with a common value",
+        "heading": "Compare two order statuses",
         "paragraphs": [
           "Imagine an orders table with 100,000 rows and an index on status. If about 100 rows are awaiting_review, an index or bitmap plan can narrow the work to a small part of the table. If about 70,000 rows are completed, a sequential scan may win because most table pages must be visited anyway.",
-          "Run EXPLAIN for the same SELECT twice in a staging database with production-like data, changing only the status value. Compare the scan type and estimated rows. This is a repeatable selectivity check, not a rule that a particular percentage must always use an index; row width, table size, caching and cost settings also affect the choice."
+          "Run EXPLAIN for the same SELECT twice in a staging database with production-like data, changing only the status value. Compare the scan type and estimated rows. There’s no fixed percentage at which PostgreSQL switches plans. Row width, table size, caching and cost settings all affect the choice."
         ]
       },
       {
-        "heading": "Read the estimates before judging the scan",
+        "heading": "Read the scan node",
         "paragraphs": [
-          "Each plan node reports startup cost, total cost, rows and width. Cost is a planner unit, not milliseconds. Rows is the estimated number emitted by that node, not necessarily the number examined. Width is the estimated average bytes per emitted row. Parent-node cost includes its children.",
+          "In a standard EXPLAIN plan, each node reports startup cost, total cost, rows and width. PostgreSQL expresses cost in planner units. A cost of 50 doesn’t mean 50 milliseconds. Rows estimates how many rows the node will emit, even if it has to examine many more. Width estimates the average size of each output row in bytes. A parent’s cost includes its children.",
           "Look for where the predicate appears. An Index Cond identifies entries the index can use to narrow access. A Filter is checked after rows are reached and can leave the scan doing more work. Also compare the estimated rows at the scan with the number the query should plausibly return."
         ]
       },
       {
-        "heading": "Compare estimates with actual rows safely",
+        "heading": "Check the estimate per loop",
         "paragraphs": [
-          "For a SELECT in a safe staging environment, EXPLAIN ANALYZE adds actual rows, loops and timing; the buffers option can show page activity. It executes the statement, so do not use it casually with writes or functions that have side effects. Compare estimated rows with actual rows at the same node, multiplying actual rows by loops when a node repeats.",
+          "For a read-only SELECT in staging, EXPLAIN ANALYZE adds actual rows, loops and timing. It executes the statement, so check for side effects first, including functions that write data. Use EXPLAIN (ANALYZE, BUFFERS) to see buffer activity too.",
+          "Suppose a nested loop runs an inner index scan 50 times. The scan estimates 2 rows and reports actual rows=3 loops=50. Compare 2 with 3, since both describe one execution. Multiply 3 by 50 only when you want the total output across all executions, about 150 rows.",
           "A sequential scan with a close row estimate may be a sensible plan. A large estimate error is more actionable than the scan label itself. Capture both the rare and common cases, because one value can be estimated well while another exposes skew."
         ]
       },
       {
-        "heading": "Check statistics and test data before changing anything",
+        "heading": "Check the data and statistics",
         "paragraphs": [
           "A common failure mode is diagnosing with a tiny or unrealistic staging table. PostgreSQL’s documentation notes that a small table may fit in one page, making a sequential read hard to beat. Synthetic values can also have a distribution unlike production.",
-          "If actual rows differ sharply from estimates, check whether automatic statistics collection has run since a large load or data change. The planner uses approximate samples, including common-value lists and histograms. Conditions on correlated columns can also be misestimated because ordinary statistics describe columns separately. Fix the evidence first; disabling sequential scans only hides the planner’s choice and is not a production remedy."
+          "If actual rows differ sharply from estimates, check whether automatic statistics collection has run since a large load or data change. The planner uses approximate samples, including common-value lists and histograms. Conditions on correlated columns can also be misestimated because ordinary statistics describe columns separately. After refreshing stale statistics in staging, rerun both plans with the same values. If the estimates now match the data and the common value still gets a sequential scan, that may be the right result."
         ]
       }
     ],
